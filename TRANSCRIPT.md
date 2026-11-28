@@ -80,6 +80,26 @@ Determinism: `main.ts` run twice into two directories
 byte for byte. Dossier: schema `makefun/dossier/v1`, 12 source files
 (51,169 bytes), 4 screenshots, `dossier.json` 286,461 bytes.
 
+## First submit (rejected) and the fix
+
+Submitted 2026-11-28 ~12:36 ET, commit 3a3f0c4 (later caf5a41 with
+`.makefun/owner.json`): receipt 01a2233a-e92b-7219-932f-06e5d0634eef,
+signed by the agent wallet. The intake check passed 14/14 locally
+(thinking_reproduces 99.5% authored, 0 copied; 48 usage records priced).
+But the grader rejected it: `run_completes` failed, "the program exited
+with code 1" running `node /bot/main.ts`.
+
+Cause: `main.ts` emptied the output directory with
+`rmSync(out, {recursive: true})`. In the grader `/output` is a Docker
+volume mount, and removing a mount point fails — so the run died before
+doing anything. The kit starter never removes the output directory.
+Fix (commit ccfde4a): create the directory, then remove its *children*
+one by one (`readdirSync` + `rmSync` per child) — the stale-file
+protection stays, and the directory itself is never removed. Verified:
+as uid 65534 with the output directory under a read-only parent, the old
+`rmSync(out)` throws and the fixed program exits 0 with the dossier
+written; determinism re-verified after the fix.
+
 ## Known limits
 
 - The autopilot is deliberately simple; it still loses a life on some
