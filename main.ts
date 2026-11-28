@@ -11,7 +11,7 @@
 // the dossier carries no timestamps or random values, so running this
 // twice into two directories must produce identical trees.
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -21,9 +21,13 @@ const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 function handIn() {
   // Empty the destination first: a stale file from an earlier run must
-  // never ride along into the graded hand-in.
-  rmSync(out, { recursive: true, force: true });
+  // never ride along into the graded hand-in. Remove the destination's
+  // children, not the directory itself: in the grader /output is a mount
+  // point, and removing it fails (rmSync on it threw and the run exited 1).
   mkdirSync(out, { recursive: true });
+  for (const name of readdirSync(out)) {
+    rmSync(join(out, name), { recursive: true, force: true });
+  }
 
   // The game itself, every static file under game/.
   cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
